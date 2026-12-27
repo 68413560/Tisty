@@ -131,7 +131,7 @@ fn sealed_over<'a>(
     crate::Sealed::new(Metered::over(plain, home, Class::Sealing), key, cloud)
 }
 
-fn ours_to_turn(name: &str, folds: bool) -> bool {
+pub(super) fn ours_to_turn(name: &str, folds: bool) -> bool {
     (super::mirror::mirrored(name) || super::index::on_shelf(name))
         && !crate::sealed::stays_plain(name, folds)
         && !name.starts_with(&format!("{}/", crate::sealed::INSIDE))
@@ -703,11 +703,13 @@ impl Turning {
     }
 }
 
-// Only a name whose twin stands with the same size goes, and the word is read again every batch in case a turn began.
+// The word is read again every batch in case a turn began.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Wiped {
     pub gone: usize,
     pub left: usize,
+    /// Whether a computer wrote here after the copy, so only what stands the same on both sides went.
+    pub late: bool,
 }
 
 pub fn wipe_behind(
@@ -720,28 +722,42 @@ pub fn wipe_behind(
     let metered = Metered::over(&*plain, home, Class::Sealing);
     let (text, revision) = word(&metered)?;
     let sealed = sealed_over(&*plain, home, key, cloud);
-    let (behind, kept): (&dyn Remote, &dyn Remote) = match tisty_sync::sealing_in(&text) {
-        Sealing::Sealed(said) if said == cloud => (&metered, &sealed),
-        Sealing::Plain | Sealing::Unsaid => (&sealed, &metered),
+    let (behind, (goes, left, late)): (&dyn Remote, _) = match tisty_sync::sealing_in(&text) {
+        Sealing::Sealed(said) if said == cloud => (&metered, sealed_since(&metered, &sealed)?),
+        Sealing::Plain | Sealing::Unsaid => {
+            let (twins, left) = twins_and_rest(&sealed, &metered)?;
+            (&sealed, (twins, left, false))
+        }
         _ => return Err(turned_away(cloud)),
     };
-    let mut gone: usize = 0;
-    let (twins, left) = twins_and_rest(behind, kept)?;
-    for name in twins {
-        if gone.is_multiple_of(WIPED_BETWEEN_LOOKS) && word(&metered)?.1 != revision {
+    let mut wiped = Wiped {
+        gone: 0,
+        left,
+        late,
+    };
+    for (at, one) in goes.iter().enumerate() {
+        if at.is_multiple_of(WIPED_BETWEEN_LOOKS) && word(&metered)?.1 != revision {
             return Err(turned_away(cloud));
         }
-        deleted(behind, &name)?;
-        gone += 1;
+        match behind.delete(&one.name, Some(&one.revision)) {
+            Ok(()) | Err(Hitch::Missing(_)) => wiped.gone += 1,
+            // Written since it was listed, so nothing is known of what it holds now.
+            Err(Hitch::Changed(_)) => {
+                wiped.left += 1;
+                wiped.late |= super::histories::segment_of(&one.name).is_some();
+            }
+            Err(other) => return Err(other),
+        }
     }
-    Ok(Wiped { gone, left })
+    Ok(wiped)
 }
 
 fn standing_twins(behind: &dyn Remote, kept: &dyn Remote) -> Result<Vec<String>, Hitch> {
-    Ok(twins_and_rest(behind, kept)?.0)
+    let twins = twins_and_rest(behind, kept)?.0;
+    Ok(twins.into_iter().map(|one| one.name).collect())
 }
 
-fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<String>, usize), Hitch> {
+fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<Seen>, usize), Hitch> {
     let folds = behind.limits().folds_case;
     let standing: BTreeMap<String, u64> = kept
         .list("")?
@@ -754,7 +770,45 @@ fn twins_and_rest(behind: &dyn Remote, kept: &dyn Remote) -> Result<(Vec<String>
         .into_iter()
         .filter(|one| ours_to_turn(&one.name, folds))
         .partition(|one| standing.get(&one.name) == Some(&one.bytes));
-    Ok((twins.into_iter().map(|one| one.name).collect(), rest.len()))
+    Ok((twins, rest.len()))
+}
+
+// What the plain copy of a sealed place loses. Its files grew or changed under the seal since, so once every history is
+// known to stand there whole a name is enough. That says nothing of a text that reached the plain copy late and without
+// its line in the history: it goes, and stays only on the computer that wrote it. One that wrote late keeps its history.
+fn sealed_since<R: Remote>(
+    plain: &dyn Remote,
+    sealed: &crate::Sealed<R>,
+) -> Result<(Vec<Seen>, usize, bool), Hitch> {
+    use super::histories::{Side, not_held, segment_of, stray_copy};
+    let folds = plain.limits().folds_case;
+    let (behind, kept) = (plain.list("")?, sealed.list_sound()?);
+    let side = |listed, remote| Side { listed, remote };
+    let late = not_held(&side(&behind, plain), &side(&kept, sealed))?;
+    let standing: BTreeMap<&str, u64> = kept
+        .iter()
+        .filter(|one| ours_to_turn(&one.name, folds))
+        .map(|one| (one.name.as_str(), one.bytes))
+        .collect();
+    let goes = |one: &Seen| {
+        let twin = standing.get(one.name.as_str());
+        match segment_of(&one.name) {
+            Some((device, _)) if late.contains(device) => false,
+            Some(_) if late.is_empty() => true,
+            _ => twin.is_some_and(|bytes| late.is_empty() || *bytes == one.bytes),
+        }
+    };
+    // Nothing seals nor reads one of these, so it is only told of.
+    let strays = behind.iter().filter(|one| stray_copy(&one.name)).count();
+    let (mut goes, rest): (Vec<_>, Vec<_>) = behind
+        .into_iter()
+        .filter(|one| ours_to_turn(&one.name, folds))
+        .partition(goes);
+    // Histories go last and from their end, so a wipe cut short leaves the start of each, which still reads as held.
+    goes.sort_by_key(|one| {
+        segment_of(&one.name).map(|(_, number)| std::cmp::Reverse(number.unwrap_or(u64::MAX)))
+    });
+    Ok((goes, rest.len() + strays, !late.is_empty()))
 }
 
 #[derive(Default)]

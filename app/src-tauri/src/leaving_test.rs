@@ -536,9 +536,11 @@ impl tisty_carrier::Carrier for Refusing {
         _known: &std::collections::BTreeSet<String>,
         _along: &mut dyn FnMut(usize, usize),
     ) -> Result<tisty_carrier::Wiped, tisty_carrier::Trouble> {
-        self.wiping
-            .clone()
-            .map(|gone| tisty_carrier::Wiped { gone, left: 0 })
+        self.wiping.clone().map(|gone| tisty_carrier::Wiped {
+            gone,
+            left: 0,
+            late: false,
+        })
     }
 }
 

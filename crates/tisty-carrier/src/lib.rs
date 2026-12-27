@@ -209,7 +209,11 @@ pub trait Carrier: Send + std::marker::Sync {
         _known: &std::collections::BTreeSet<String>,
         _along: &mut dyn FnMut(usize, usize),
     ) -> Result<Wiped, Trouble> {
-        Ok(Wiped { gone: 0, left: 0 })
+        Ok(Wiped {
+            gone: 0,
+            left: 0,
+            late: false,
+        })
     }
     /// Bytes the place can still take, where it says; a folder's disk is never asked.
     fn room(&self) -> Option<u64> {

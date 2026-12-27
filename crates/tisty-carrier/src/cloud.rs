@@ -15,6 +15,7 @@ use crate::{
 
 mod asking;
 pub(crate) mod budget;
+mod histories;
 mod index;
 mod judge;
 pub mod knock;
@@ -1107,7 +1108,14 @@ impl Carrier for Cloud {
                 wiping::deleted_all(remote, some, &mut told, once).map_err(stopped)?;
             }
             let left = left_plain.theirs;
-            Ok((sealing::Wiped { gone, left }, None))
+            Ok((
+                sealing::Wiped {
+                    gone,
+                    left,
+                    late: false,
+                },
+                None,
+            ))
         })?;
         let wiped = done
             .value
