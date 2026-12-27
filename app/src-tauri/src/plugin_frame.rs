@@ -8,6 +8,8 @@ use tisty_plugin::libraries::{self, Library, SHARED};
 pub use tisty_plugin::manifest::id_well_formed;
 use tisty_plugin::package::sha256;
 
+use crate::plugin_media::{self, Shown};
+
 pub const SCHEME: &str = "tisty-plugin";
 const SEAL: &str = concat!(
     include_str!("plugin_seal.js"),
@@ -18,6 +20,7 @@ const HINTLESS: &str = include_str!("plugin_hints.js");
 // Where the script names the origin of Tisty's window, the only page its port may go to.
 const WINDOW: &str = "{{window}}";
 const LONGEST_PATH: usize = 512;
+const TICKET_BYTES: usize = 24;
 // Among what the window is served from, a folder for each library Tisty brings: the very files the window loads.
 const LIBRARIES: &str = "libraries";
 
@@ -25,6 +28,7 @@ const LIBRARIES: &str = "libraries";
 pub struct Live {
     open: RwLock<HashMap<String, Served>>,
     guarded: RwLock<HashSet<String>>,
+    playing: RwLock<HashMap<String, (String, Shown)>>,
 }
 
 /// What an open plugin's frames load: its own folder, and the shared libraries its manifest declares.
@@ -113,10 +117,14 @@ impl Live {
     }
 
     pub fn keep(&self, open: impl IntoIterator<Item = (String, Served)>) {
-        let fresh = open
+        let fresh: HashMap<String, Served> = open
             .into_iter()
             .filter(|(id, _)| id_well_formed(id))
             .collect();
+        self.playing
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|_, (whose, _)| fresh.contains_key(whose));
         *self
             .open
             .write()
@@ -128,11 +136,42 @@ impl Live {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(id);
+        self.playing
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|_, (whose, _)| whose != id);
     }
 
     #[cfg(test)]
     pub(crate) fn folder(&self, id: &str) -> Option<PathBuf> {
         self.served(id).map(|one| one.folder)
+    }
+
+    /// The name by which that open plugin may show or play a file, the same each time until it closes.
+    pub fn plays(&self, id: &str, file: Shown) -> Option<String> {
+        self.served(id)?;
+        let mut playing = self
+            .playing
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let had = playing
+            .iter()
+            .find(|(_, (whose, was))| whose == id && *was == file)
+            .map(|(ticket, _)| ticket.clone());
+        had.or_else(|| {
+            let ticket = tisty_carrier::loopback::random_text(TICKET_BYTES).ok()?;
+            playing.insert(ticket.clone(), (id.to_owned(), file));
+            Some(ticket)
+        })
+    }
+
+    fn played(&self, id: &str, ticket: &str) -> Option<Shown> {
+        self.playing
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(ticket)
+            .filter(|(whose, _)| whose == id)
+            .map(|(_, file)| file.clone())
     }
 
     fn guards(&self, window: &str, holds: bool) {
@@ -261,6 +300,15 @@ pub fn serve(live: &Live, shelf: &Shelf, request: &Request<Vec<u8>>) -> Response
     let Some(home) = open.home(id, request) else {
         return refused(StatusCode::NOT_FOUND);
     };
+    if let Some(ticket) = rest
+        .strip_prefix(plugin_media::SEGMENT)
+        .and_then(|rest| rest.strip_prefix('/'))
+    {
+        return live
+            .played(id, ticket)
+            .and_then(|file| file.lent(request))
+            .unwrap_or_else(|| refused(StatusCode::NOT_FOUND));
+    }
     let found = shared(&open, shelf, rest).or_else(|| {
         let (_, segments) = inner(path)?;
         read_without_leaving(&open.folder, &segments)
