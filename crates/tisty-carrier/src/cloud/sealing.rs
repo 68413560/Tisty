@@ -463,6 +463,9 @@ impl Turning {
                 let to_be = on.then_some(cloud.as_str());
                 let switched = tisty_sync::switched(&text, &claim, to_be)
                     .ok_or_else(|| turned_away(&cloud))?;
+                if on {
+                    super::knock::sealed_again(&metered)?;
+                }
                 rewrite(&metered, &switched, &revision)?;
                 if !on {
                     sealed.unmark()?;
@@ -900,6 +903,27 @@ pub(super) fn left_plain_for_sure(
         }
     }
     Ok(InTheClear { ours: sure, theirs })
+}
+
+/// Whether a place not sealed yet holds copies of this store in the clear, where a sealed one would lie beside them.
+pub fn clear_copies_in(plain: &dyn Remote, machines: &BTreeSet<String>) -> Result<bool, Hitch> {
+    match word(plain) {
+        Ok((text, _)) => {
+            return Ok(matches!(
+                tisty_sync::sealing_in(&text),
+                Sealing::Plain | Sealing::Unsaid
+            ));
+        }
+        Err(Hitch::Missing(_)) => {}
+        Err(other) => return Err(other),
+    }
+    let folds = plain.limits().folds_case;
+    let all = plain.list("")?;
+    let mut writers = machines.clone();
+    writers.extend(all.iter().filter_map(|one| writer_of(&one.name)));
+    Ok(all
+        .iter()
+        .any(|one| ours_to_turn(&one.name, folds) && backed(&one.name, &writers)))
 }
 
 // Read from the sealed history too, since the one in the clear may have gone before a wipe was cut short.
