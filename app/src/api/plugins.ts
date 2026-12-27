@@ -152,6 +152,9 @@ export const pluginLinkedWithdraw = (id: string, pattern: string): Promise<void>
 
 export const pluginsInForce = (): Promise<OpenPlugin[]> => invoke("plugins_in_force");
 
+// Whether some plugin keeps the folder of the agents, so Tisty keeps their files up to date.
+export const agentsKept = (): Promise<boolean> => invoke("agents_kept");
+
 // The yes to the script that ticket showed, which runs now; `call` names the run, so the window can stop it.
 export const pluginProcessYes = (id: string, ticket: string, call: string): Promise<ProcessRan> =>
   invoke("plugin_process_yes", { id, ticket, call });

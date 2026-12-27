@@ -4,6 +4,7 @@ import type { Bridge, Fault as Broke } from "./bridge";
 import { openedWith } from "./carrying";
 import { movesOut, parts, partsOnSilence } from "./homes";
 import { openPlugins, setOpen } from "./host";
+import { seeAgentsWork } from "./seeingAgentsWork";
 import { askWent, tellWent } from "./went";
 
 // The watch asks each frame that talks to Tisty whether it is still there; any answer will do.
@@ -65,6 +66,7 @@ export async function reopened(): Promise<void> {
   const were = new Set([...frames.keys(), ...openPlugins().map((one) => one.id)]);
   for (const id of were) if (!open.some((one) => one.id === id)) stopAll(id);
   tellWent(went);
+  void seeAgentsWork();
   setOpen(open);
 }
 

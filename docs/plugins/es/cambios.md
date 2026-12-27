@@ -22,6 +22,7 @@ Requiere Tisty 1.61.0 o posterior. Un plugin creado para la 1.0.0 funciona sin c
 - `agents.keep` admite `theirs`, que deja la skill que el agente ya tenía, y `tisty` ahora escribe sobre ella.
 - `agents.check` entrega `hookAgents`, los agentes que admiten hooks.
 - Una tarjeta indica en `shows` que dibuja el cambio que espera, y puede pedir `agents.getChanges` por adelantado.
+- `agents.runSync` vuelve a sincronizar los archivos de los agentes, y `agents.setSync` pausa o reanuda la sincronización.
 
 ## 1.0.0
 

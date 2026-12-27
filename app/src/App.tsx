@@ -13,6 +13,7 @@ import { fill, t } from "./locales";
 import { useAgentsWork } from "./plugins/agentsWork";
 import { finderOf } from "./plugins/finding";
 import PluginHost from "./plugins/PluginHost";
+import { seeAgentsWork } from "./plugins/seeingAgentsWork";
 import { seeWent } from "./plugins/went";
 import { saidPlainly } from "./refusal";
 import { useTongue } from "./speaking";
@@ -47,7 +48,10 @@ export default function App() {
   const held = useWindow();
   const tongue = useTongue();
   // Asked before the plugins load, so nothing of one the person turned off shows for a moment.
-  useEffect(() => void seeWent(), []);
+  useEffect(() => {
+    void seeWent();
+    void seeAgentsWork();
+  }, []);
   return <Drawn key={tongue} held={held} />;
 }
 
