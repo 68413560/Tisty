@@ -3,9 +3,8 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
-use tisty_core::api::documents::kinds::{self, Mode};
+use tisty_core::api::documents::docs;
 use tisty_core::api::documents::policy;
-use tisty_core::api::documents::{diary, docs};
 use tisty_core::api::syncing::holes;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State};
@@ -17,11 +16,10 @@ use tisty_plugin::keeping::{
 };
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
-use tisty_plugin::sheets::{Layout, Sheet, may_show, owner_of};
+use tisty_plugin::sheets::{Sheet, may_show, owner_of};
 
 use crate::answers::brainstorming::made_anew;
 use crate::plugin_bridge::{Approved, doc_judged, doc_reached, doc_writable};
-use crate::plugin_docs::class_reached;
 use crate::plugin_open::Opened;
 use crate::plugin_went::plugins_run_here;
 use crate::{Answer, Refusal, Session, held};
@@ -72,7 +70,6 @@ pub struct Mounted {
     plugin: String,
     kind: String,
     entry: String,
-    layout: Layout,
     sheet: Told,
 }
 
@@ -128,10 +125,7 @@ impl Sheets {
         open.iter()
             .filter_map(|one| {
                 let record = approved.record(&one.plugin)?;
-                let sheet = one
-                    .sheets
-                    .iter()
-                    .find(|sheet| sheet.kind == kind && drawable(sheet))?;
+                let sheet = one.sheets.iter().find(|sheet| sheet.kind == kind)?;
                 may_show(&record, kind).then(|| {
                     let offer = Offer {
                         plugin: one.plugin.clone(),
@@ -201,37 +195,44 @@ impl Sheets {
             .find_map(|kind| self.shown_by(approved, chosen, &kind))?;
         let others = owner_of(&sheet.kind) != Some(&record.id);
         let shut = state.shut(kept.id) || state.held_away(kept);
-        let held_back = shut && sheet.layout != Layout::Days && !unlocks(&record);
+        let held_back = shut && !unlocks(&record);
         let reached = |permission| doc_judged(state, &record, kept, permission, held_back);
-        let (writes, writable) = match sheet.layout {
-            Layout::Own => {
-                let writable = !shut && doc_writable(state, &record, kept);
-                (reached(WRITES), writable)
-            }
-            Layout::Days => {
-                let reached = class_reached(state, &record, &sheet.kind);
-                (reached, reached && diary::takes(root, state, today))
-            }
-        };
-        if !reached(READS) || (others && !writes) {
+        if !reached(READS) || (others && !reached(WRITES)) {
             return None;
         }
-        let seen = doc_judged(state, &record, kept, READS, shut);
         let above = kept.page_of.and_then(|up| state.docs.get(&up));
-        let book = above.filter(|up| seen && doc_reached(state, &record, up));
+        let book = above.filter(|up| doc_reached(state, &record, up));
+        let writable = !shut && doc_writable(state, &record, kept);
         Some(Mounted {
             plugin: record.id,
             kind: sheet.kind,
             entry: sheet.entry,
-            layout: sheet.layout,
             sheet: Told {
-                doc: seen.then(|| kept.file.clone()),
-                title: kept.title.clone().filter(|_| seen),
+                doc: kept.file.clone(),
+                title: kept.title.clone(),
                 page_of_title: book.and_then(|up| up.title.clone()),
                 today: today.to_string(),
                 writable,
             },
         })
+    }
+
+    /// Whether the plugin draws that type because the person chose it. What comes with Tisty needs no choice, and
+    /// another that draws it for want of any other was not chosen.
+    pub fn chose(
+        &self,
+        approved: &Approved,
+        chosen: &Chosen,
+        kind: &str,
+        record: &Installed,
+    ) -> bool {
+        let named = || {
+            let one = chosen.kinds.get(kind).and_then(Option::as_ref);
+            one == Some(&record.id)
+        };
+        self.shown_by(approved, chosen, kind)
+            .is_some_and(|(shows, _)| shows.id == record.id)
+            && (record.came_with_tisty() || named())
     }
 
     /// The types with an entry in the sidebar, each with the plugin that shows it.
@@ -284,11 +285,6 @@ pub fn kinds_of(state: &State, kept: &Kept) -> Vec<String> {
         policy::DOC => kept.kinds.clone().unwrap_or_default(),
         class => vec![class.to_owned()],
     }
-}
-
-fn drawable(sheet: &Sheet) -> bool {
-    sheet.layout != Layout::Days
-        || kinds::declared(&sheet.kind).is_some_and(|one| one.write.mode == Mode::AppendDated)
 }
 
 fn only_main(window: &tauri::WebviewWindow) -> Answer<()> {

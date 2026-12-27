@@ -710,6 +710,8 @@ fn every_method_has_exactly_one_name_and_each_name_maps_back_to_it() {
         Method::DocsCreate,
         Method::DocsUnflag,
         Method::DocsMoveEntry,
+        Method::DocsUpdateEntry,
+        Method::DocsDeleteEntry,
         Method::TasksListRecords,
         Method::TasksListNotes,
         Method::AgentsListSessions,

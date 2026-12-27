@@ -54,7 +54,7 @@ export interface AgentsCreateHookArgs {
    * needed.
    */
   readonly key?: string;
-  /** Its name, as a file. Only with new, as every other but kind and key. */
+  /** Its name, as a file. Only with new, which needs it and every other but key. */
   readonly name?: string;
   /** How many seconds it may take. */
   readonly timeoutSeconds?: number;
@@ -69,13 +69,13 @@ export interface AgentsCreateRuleArgs {
 
 export interface AgentsCreateSkillArgs {
   /** What it does, on one line. */
-  readonly about?: string;
+  readonly about: string;
+  /** Its name: lowercase letters, digits and dashes. */
+  readonly name: string;
+  /** Whom it is for. */
+  readonly to: AgentWhom;
   /** Whether it is for all the person's computers. Left out, it is. */
   readonly everyone?: boolean;
-  /** Its name: lowercase letters, digits and dashes. */
-  readonly name?: string;
-  /** Whom it is for. */
-  readonly to?: AgentWhom;
 }
 
 export interface AgentsGetArgs {
@@ -426,6 +426,18 @@ export interface DocsCreateArgs {
   readonly folder?: string;
 }
 
+export interface DocsDeleteEntryArgs {
+  /** The entry or the piece, as docs.listEntries names it. */
+  readonly entry: string;
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries or the last write gave: the entry goes only while it still names
+   * what the document says.
+   */
+  readonly print: string;
+}
+
 export interface DocsDrawArgs {
   /** The id of the document, as docs.list gives it. */
   readonly id: string;
@@ -531,6 +543,20 @@ export interface DocsUpdateArgs {
    */
   readonly print: string;
   /** What the whole document is to say, in Markdown. */
+  readonly text: string;
+}
+
+export interface DocsUpdateEntryArgs {
+  /** The entry or the piece, as docs.listEntries names it. */
+  readonly entry: string;
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries or the last write gave: the entry changes only while it still names
+   * what the document says.
+   */
+  readonly print: string;
+  /** What it is to say, in Markdown, without its heading. Of a note, without its first line. */
   readonly text: string;
 }
 
@@ -758,32 +784,21 @@ export interface ShareRenewArgs {
 }
 
 export interface SheetChangedArgs {
-  /**
-   * The id of the document, or null for a day the person closed: Tisty shows it under the page,
-   * which only takes today's words.
-   */
-  readonly doc: string | null;
+  /** The id of the document. */
+  readonly doc: string;
   /** The title of the document it is a page of, or null when it is of none the plugin reads. */
   readonly pageOfTitle: string | null;
-  /** Its title, or null when it has none or doc is null. */
+  /** Its title, or null when it has none. */
   readonly title: string | null;
   /** Today, as the person's computer has it, such as 2026-10-04. */
   readonly today: string;
-  /**
-   * Whether the plugin may write in it now. For a sheet laid out by days, whether today takes an
-   * entry, whatever page is on the screen.
-   */
+  /** Whether the plugin may write in it now. */
   readonly writable: boolean;
 }
 
 export interface SheetHoldArgs {
   /** The whole text as the plugin would write it, or null once nothing is left. */
   readonly text: string | null;
-}
-
-export interface SheetResizeArgs {
-  /** How tall the sheet is, in pixels. */
-  readonly height: number;
 }
 
 export interface StoreDeleteArgs {

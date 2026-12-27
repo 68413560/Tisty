@@ -142,7 +142,6 @@ No tiene `id` ni `title`.
 | :-- | :-- |
 | `kind` | Tipo de documento que muestra. |
 | `entry` | Archivo HTML de la hoja. |
-| `layout` | `own`, si el plugin dibuja todo el documento, o `days`, si Tisty dibuja los días. |
 | `row` | Entrada del tipo en la barra lateral y en la paleta de comandos, con su `title` y su [`icon`](#iconos). Tisty la dibuja mientras tu plugin muestre el tipo. Abre el documento de ese tipo y lo crea si no hay ninguno; en el diario, abre la página de hoy. Su título se traduce en `sheets`, por `kind`. Desde la 1.1. |
 | `menu` | Hasta 3 comandos para el menú de esa entrada. |
 | `panel` | `shown`, para conservar el panel derecho del documento, o `hidden` (predeterminado). |
@@ -166,7 +165,7 @@ Un árbol define además cómo se ve la carpeta y qué se abre con ella. Todo es
 
 | Campo | Contenido |
 | :-- | :-- |
-| `folder` | Nombre (`title`), `icon` y color (`hue`) de la carpeta, como en `create`. Sin `icon` o `hue`, conserva los que le da Tisty. El color se ve mientras la carpeta sincroniza. |
+| `folder` | Nombre (`title`), `icon` y color (`hue`) de la carpeta, como en `create`. Sin `icon` o `hue`, conserva los que le da Tisty. |
 | `page` | Archivo HTML que la persona ve al abrir la carpeta. |
 | `opens` | Identificadores de lo que se le puede pedir a la página que abra, como un formulario. Un comando lo abre con [`ui.open`](api.md) y `page`. |
 | `hides` | Opciones que se quitan de los menús de la carpeta: `new-doc`, `new-folder`, `import`, `rename`, `move` y `pack`. |

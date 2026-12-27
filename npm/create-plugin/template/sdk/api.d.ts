@@ -1202,7 +1202,7 @@ export interface AgentsCreateHookArgs {
    * needed.
    */
   readonly key?: string;
-  /** Its name, as a file. Only with new, as every other but kind and key. */
+  /** Its name, as a file. Only with new, which needs it and every other but key. */
   readonly name?: string;
   /** How many seconds it may take. */
   readonly timeoutSeconds?: number;
@@ -1217,13 +1217,13 @@ export interface AgentsCreateRuleArgs {
 
 export interface AgentsCreateSkillArgs {
   /** What it does, on one line. */
-  readonly about?: string;
+  readonly about: string;
+  /** Its name: lowercase letters, digits and dashes. */
+  readonly name: string;
+  /** Whom it is for. */
+  readonly to: AgentWhom;
   /** Whether it is for all the person's computers. Left out, it is. */
   readonly everyone?: boolean;
-  /** Its name: lowercase letters, digits and dashes. */
-  readonly name?: string;
-  /** Whom it is for. */
-  readonly to?: AgentWhom;
 }
 
 export interface AgentsGetArgs {
@@ -1574,6 +1574,18 @@ export interface DocsCreateArgs {
   readonly folder?: string;
 }
 
+export interface DocsDeleteEntryArgs {
+  /** The entry or the piece, as docs.listEntries names it. */
+  readonly entry: string;
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries or the last write gave: the entry goes only while it still names
+   * what the document says.
+   */
+  readonly print: string;
+}
+
 export interface DocsDrawArgs {
   /** The id of the document, as docs.list gives it. */
   readonly id: string;
@@ -1679,6 +1691,20 @@ export interface DocsUpdateArgs {
    */
   readonly print: string;
   /** What the whole document is to say, in Markdown. */
+  readonly text: string;
+}
+
+export interface DocsUpdateEntryArgs {
+  /** The entry or the piece, as docs.listEntries names it. */
+  readonly entry: string;
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
+  /**
+   * The print docs.listEntries or the last write gave: the entry changes only while it still names
+   * what the document says.
+   */
+  readonly print: string;
+  /** What it is to say, in Markdown, without its heading. Of a note, without its first line. */
   readonly text: string;
 }
 
@@ -1906,32 +1932,21 @@ export interface ShareRenewArgs {
 }
 
 export interface SheetChangedArgs {
-  /**
-   * The id of the document, or null for a day the person closed: Tisty shows it under the page,
-   * which only takes today's words.
-   */
-  readonly doc: string | null;
+  /** The id of the document. */
+  readonly doc: string;
   /** The title of the document it is a page of, or null when it is of none the plugin reads. */
   readonly pageOfTitle: string | null;
-  /** Its title, or null when it has none or doc is null. */
+  /** Its title, or null when it has none. */
   readonly title: string | null;
   /** Today, as the person's computer has it, such as 2026-10-04. */
   readonly today: string;
-  /**
-   * Whether the plugin may write in it now. For a sheet laid out by days, whether today takes an
-   * entry, whatever page is on the screen.
-   */
+  /** Whether the plugin may write in it now. */
   readonly writable: boolean;
 }
 
 export interface SheetHoldArgs {
   /** The whole text as the plugin would write it, or null once nothing is left. */
   readonly text: string | null;
-}
-
-export interface SheetResizeArgs {
-  /** How tall the sheet is, in pixels. */
-  readonly height: number;
 }
 
 export interface StoreDeleteArgs {
@@ -2358,6 +2373,16 @@ export type Due =
   | "due-soon"
   /** Its deadline passed. */
   | "overdue";
+
+/** How it ended when the person was asked to take an entry out. */
+export interface EntryDeleted {
+  /** Whether the entry went. */
+  readonly answer: Answer;
+  /**
+   * The print that names the document now, for the next call. The one asked with when nothing went.
+   */
+  readonly print: string;
+}
 
 /** What an entry becomes when it is moved. */
 export type EntryGoes =
@@ -3145,11 +3170,11 @@ export interface TistyMethods {
   "agents.copyRule": { args: AgentsCopyRuleArgs; value: AgentMade };
   /**
    * Asks the person to make a hook, or to bring one found in a file of an assistant. A new one
-   * starts with a script that lets every call through, and neither runs until it is registered.
-   * With anything of a new one missing, Tisty opens its own form with the rest filled in, and
-   * saving it is the yes: they may change all of it, or bring one instead. Once for a click or a
-   * key in the view that asks, within a second, or while one of its commands runs; a yes makes room
-   * for one more. Permission `agents.hooks` (critical) and `docs.read` (minimal). Since 1.0.
+   * starts with a script that lets every call through, and neither runs until it is registered. A
+   * new one says its name, event, tools, timeoutSeconds, agents and everyone, and one to bring says
+   * its key. With any of them missing, it answers invalid. Once for a click or a key in the view
+   * that asks, within a second, or while one of its commands runs; a yes makes room for one more.
+   * Permission `agents.hooks` (critical) and `docs.read` (minimal). Since 1.0.
    */
   "agents.createHook": { args: AgentsCreateHookArgs; value: AgentMade };
   /**
@@ -3160,11 +3185,11 @@ export interface TistyMethods {
    */
   "agents.createRule": { args: AgentsCreateRuleArgs; value: AgentMade };
   /**
-   * Asks the person to make a skill. With its name, what it does or whom it is for missing, Tisty
-   * opens its own form with the rest filled in, and saving it is the yes: they may change all of
-   * it. Once for a click or a key in the view that asks, within a second, or while one of its
-   * commands runs; a yes makes room for one more. Permission `agents.write` (critical) and
-   * `docs.read` (minimal). Since 1.0.
+   * Asks the person to make a skill. It says its name, what it does and whom it is for. With any of
+   * them missing, it answers invalid. Tisty shows the person every document and file that would
+   * change, and only their yes does it, for what was shown alone. Once for a click or a key in the
+   * view that asks, within a second, or while one of its commands runs; a yes makes room for one
+   * more. Permission `agents.write` (critical) and `docs.read` (minimal). Since 1.0.
    */
   "agents.createSkill": { args: AgentsCreateSkillArgs; value: AgentMade };
   /**
@@ -3469,10 +3494,11 @@ export interface TistyMethods {
   "docs.append": { args: DocsAppendArgs; value: DocWritten };
   /**
    * Adds an entry to a type, the way that type is written. Under today for a type written by days,
-   * or one more for a type written by entries. Through a plugin that comes with Tisty an entry is
-   * the person's own word; through any other it is the plugin's, and in the diary its words go
-   * under the minute and the plugin's name. An idea or a note holds up to 140 characters.
-   * Permission `docs.write` (medium). Since 1.0.
+   * or one more for a type written by entries. It is the person's own word when they pressed or
+   * typed in the sheet of the plugin they chose for that type right before, once for each write, or
+   * when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and
+   * in the diary its words go under the minute and the plugin's name. An idea or a note holds up to
+   * 140 characters. Permission `docs.write` (medium). Since 1.0.
    */
   "docs.addEntry": { args: DocsAddEntryArgs; value: DocWritten };
   /**
@@ -3490,12 +3516,29 @@ export interface TistyMethods {
    * Moves an entry from a document written by entries, such as the ideas, or shown as notes, to a
    * task, another document or the diary. It is written there first and taken off here next, so it
    * may be in both places, never in none: removed says which. A task also needs tasks.write, and is
-   * the person's. Through a plugin that comes with Tisty it stays the person's own word; through
-   * any other it is told as the plugin's. In a task, its words are read as Tisty reads the ones a
-   * person captures: a date, a tag or the name of a list there is becomes the task's. Permission
-   * `docs.write` (medium). Part of it needs `tasks.write` (medium) too. Since 1.0.
+   * the person's. It is the person's own word on the terms docs.addEntry says. In a task, its words
+   * are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there
+   * is becomes the task's. Permission `docs.write` (medium). Part of it needs `tasks.write`
+   * (medium) too. Since 1.0.
    */
   "docs.moveEntry": { args: DocsMoveEntryArgs; value: EntryMoved };
+  /**
+   * Puts other words in one entry of a document, or in one piece of it. In any document
+   * docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go
+   * after the words; the words of others in it go with the ones it had. A note keeps its day, its
+   * colour and its side. Once for each click or key in the sheet of the plugin, within a second.
+   * Tisty keeps what the document said before in its history. It is the person's own word on the
+   * terms docs.addEntry says. Permission `docs.write` (medium). Since 1.1.
+   */
+  "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
+  /**
+   * Asks the person to take one entry out of a document, or one piece of it. Tisty shows the person
+   * the lines that would go, and only their yes takes them out. A whole entry goes with its
+   * heading, and a day with the last of its pieces. Once for a click or a key in the sheet of the
+   * plugin, within a second. Tisty keeps what the document said before in its history. Permission
+   * `docs.write` (medium). Since 1.1.
+   */
+  "docs.deleteEntry": { args: DocsDeleteEntryArgs; value: EntryDeleted };
   /**
    * Searches the documents the plugin reads, best match first. It looks in titles and words with
    * Tisty's own search, and never says that something out of reach matched. A locked or archived
@@ -3658,20 +3701,14 @@ export interface TistyMethods {
    */
   "settings.get": { args: SettingsGetArgs; value: Readonly<Record<string, unknown>> };
   /**
-   * Says what the sheet holds and has not saved, so Tisty can save it if the page goes. Only a
-   * sheet that draws the document itself has it. Say it at each change, before its docs.update, and
-   * null once nothing is left. If the page goes before that write lands, Tisty makes it, under the
-   * same rules; refused, the words wait for the person. Permission `ui.sheets` (medium) or
-   * `ui.sheets-others` (risky). Since 1.0.
+   * Says what the sheet holds and has not saved, so Tisty can save it if the page goes. Say it at
+   * each change, before its docs.update, and null once nothing is left. If the page goes before
+   * that write lands, Tisty makes it, under the same rules; refused, the words wait for the person.
+   * In the diary it is refused: its days are changed one by one, so keep what is not saved yet in
+   * the plugin's own store. Permission `ui.sheets` (medium) or `ui.sheets-others` (risky). Since
+   * 1.0.
    */
   "sheet.hold": { args: SheetHoldArgs; value: null };
-  /**
-   * Makes the sheet as tall as what it draws. Only a sheet laid out by days has it. Past the limits
-   * it stays at them, and one that keeps growing by itself is held where it got to. Tisty opens it
-   * at that height the next time. Permission `ui.sheets` (medium) or `ui.sheets-others` (risky).
-   * Since 1.0.
-   */
-  "sheet.resize": { args: SheetResizeArgs; value: null };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own, stays on this computer
    * and leaves with the plugin. Permission `store.own` (minimal). Since 1.0.
@@ -4080,9 +4117,8 @@ export interface PluginAround {
 }
 
 // The page that shows the documents of a type: one the plugin declares, under ui.sheets, or one it does not, under the
-// risky ui.sheets-others. Each kind is asked for by a permission of its own. With
-// "own" the page draws the document; with "days", for a type written by days, Tisty draws them and the page sits above
-// them and says its height with `sheet.resize`. Tisty always draws who shows it and a way out to the document as any other,
+// risky ui.sheets-others. Each kind is asked for by a permission of its own. The page draws
+// the whole document. Tisty always draws who shows it and a way out to the document as any other,
 // and opens it so when the plugin may not read it, or write it where the type is not its own.
 // `row` gives the type an entry of its own in the sidebar and in the palette, drawn by Tisty while yours is the plugin
 // that shows it: pressing it opens the document of that type, made if there is none yet, or today's page of the diary.
@@ -4091,7 +4127,6 @@ export interface PluginAround {
 export interface PluginSheet extends PluginAround {
   readonly kind: string;
   readonly entry: string;
-  readonly layout: "own" | "days";
   readonly row?: PluginRow;
   readonly menu?: readonly string[];
 }
@@ -5601,9 +5636,10 @@ export interface Theme {
 }
 
 /**
- * What Tisty draws by itself in Agents: skill-readers, whether an agent may read another's skills;
- * skills-short, the skills some agents do not reach; skills-unused, the line that narrows its
- * section to the skills nobody used; and tisty-own, the section of Tisty's own skills and hooks.
+ * Retired: accepted, and nothing is drawn. What Tisty drew by itself in Agents: skill-readers,
+ * whether an agent may read another's skills; skills-short, the skills some agents do not reach;
+ * skills-unused, the line that narrows its section to the skills nobody used; and tisty-own, the
+ * section of Tisty's own skills and hooks.
  */
 export type TistyRow = "skill-readers" | "skills-short" | "skills-unused" | "tisty-own";
 
@@ -5633,7 +5669,7 @@ export interface TreeNote {
 
 /**
  * A row of the sidebar, drawn by Tisty: a section, a folder, a group of documents under a name, a
- * document, or one Tisty draws by itself.
+ * document, or a retired one that draws nothing.
  */
 export type TreeRow =
   | {

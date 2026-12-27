@@ -162,7 +162,7 @@ const sheets = (kind: string): OpenPlugin => ({
     views: [],
     bars: [],
     blocks: [],
-    sheets: [{ kind, entry: "sheet.html", layout: "own" }],
+    sheets: [{ kind, entry: "sheet.html" }],
   },
   granted: ["ui.sheets", "ui.sheets-others", "docs.read", "docs.write"],
 });
@@ -171,7 +171,6 @@ const own = (kind: string) => ({
   plugin: "board",
   kind,
   entry: "sheet.html",
-  layout: "own",
   sheet: {
     doc: "a3f1-0009",
     title: "Reglas",

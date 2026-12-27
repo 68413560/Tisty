@@ -34,7 +34,6 @@ const EITHER: &[(&str, &[&str])] = &[
     ),
     ("sheet.changed", &["ui.sheets-others"]),
     ("sheet.hold", &["ui.sheets-others"]),
-    ("sheet.resize", &["ui.sheets-others"]),
 ];
 
 const FAKE_TEXT: Text = Text {
@@ -706,6 +705,7 @@ fn what_asks_the_person_tells_no_wait_and_says_so() {
             "agents.setHook",
             "agents.setHookEntry",
             "agents.setSync",
+            "docs.deleteEntry",
             "linked.ask",
             "linked.propose",
             "linked.resolve",
@@ -833,7 +833,7 @@ fn a_sheet_is_told_every_field_even_one_that_is_null() {
         required,
         BTreeSet::from(["doc", "pageOfTitle", "title", "today", "writable"])
     );
-    for name in ["pageOfTitle", "doc", "title"] {
+    for name in ["pageOfTitle", "title"] {
         let one = told["properties"][name].to_string();
         assert!(one.contains("null"), "{name}: {one}");
     }

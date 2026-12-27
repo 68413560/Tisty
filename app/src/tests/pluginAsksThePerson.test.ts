@@ -9,6 +9,7 @@ import { syncsAgents } from "../plugins/agentsSyncing";
 import type { Methods, Wiring } from "../plugins/bridge";
 import { settlesChanges } from "../plugins/changesAsking";
 import { settlesDrafts } from "../plugins/draftsAsking";
+import { deletesEntries } from "../plugins/entryDeleting";
 import { handOf } from "../plugins/gesture";
 import { asksTargets } from "../plugins/linkedAsking";
 import { proposes } from "../plugins/linkedProposing";
@@ -47,6 +48,7 @@ const tables: Methods[] = [
   writesHooks(plugin, hand),
   importsAgents(plugin, hand),
   syncsAgents(plugin, hand),
+  deletesEntries(plugin, "diary", hand),
 ];
 
 const patient = tables

@@ -39,10 +39,6 @@ export const ALLOWED = [
   { file: "app/src/plugins/host.ts", has: 'DIAGRAMS_PLUGIN = "diagrams"', why: "Choice: names the official that the picker puts first." },
   { file: "app/src/plugins/MermaidPicker.tsx", has: "one.id === DIAGRAMS_PLUGIN", why: "Choice: names the official first among those that draw the same block." },
   { file: "app/src/plugins/carrying.ts", has: "BRAIN_PLUGIN", why: "Update: copies once what the person chose in the brain view of 1.60 and before." },
-  { file: "app/src/plugins/whereabouts.ts", has: "useWent(id)", why: "Notice: where an official stands. Only what is of the agents still asks." },
-  { file: "app/src/plugins/AgentsCardAway.tsx", has: 'useWhereabouts("agents")', why: "Agents: says on their card why its plugin is shut." },
-  { file: "app/src/ui/Docs.tsx", has: 'useWent("agents")', why: "Agents: their document wears no card once their plugin went." },
-  { file: "app/src/ui/Tree.tsx", has: '("agents")', why: "Agents: their folder is any other once their plugin went." },
   { file: "app/src/officialWords.ts", has: "OFFICIAL_ICONS", why: "Welcome: a line for each official that has an icon." },
   { file: "app/src/ui/WelcomePlugins.tsx", has: "OFFICIAL_ICONS[id]", why: "Welcome: the officials it introduces, each with its own icon." },
   { file: "app/src/ui/PluginRows.tsx", has: "OFFICIAL_ICONS", why: "Settings: the icon of an official in its row." },
@@ -55,7 +51,8 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/answers/plugins_updates.rs", has: "came_with_tisty(", why: "Trust: whose the installer's copy is, and no terms for its updates." },
   { file: "app/src-tauri/src/answers/plugins_rows.rs", has: "came_with_tisty(", why: "Safe start: only what comes with Tisty opens after two starts that failed." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "came_with_tisty(", why: "Safe start, and the process shared by what comes with Tisty." },
-  { file: "app/src-tauri/src/plugin_docs.rs", has: "came_with_tisty(", why: "Debt: only an official writes as the person in the types that are theirs." },
+  { file: "app/src-tauri/src/plugin_docs.rs", has: "came_with_tisty(", why: "Trust: any plugin the person chose writes as them; through what comes with Tisty, with no notice." },
+  { file: "app/src-tauri/src/plugin_sheets.rs", has: "came_with_tisty(", why: "Trust: what comes with Tisty needs no choice; any other gets the same once the person chooses it." },
   { file: "app/src-tauri/src/plugin_lending.rs", has: "came_with_tisty(", why: "Debt: only an official draws and opens its block in a document closed to plugins." },
 ];
 

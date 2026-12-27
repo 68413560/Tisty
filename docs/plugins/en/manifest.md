@@ -142,7 +142,6 @@ They have no `id` or `title`.
 | :-- | :-- |
 | `kind` | Type of document it shows. |
 | `entry` | HTML file of the sheet. |
-| `layout` | `own`, if the plugin draws the whole document, or `days`, if Tisty draws the days. |
 | `row` | Entry of the type in the sidebar and in the command palette, with its `title` and its [`icon`](#icons). Tisty draws it while your plugin shows the type. It opens the document of that type and creates it if there is none; for the diary, it opens today's page. Its title is translated in `sheets`, by `kind`. Since 1.1. |
 | `menu` | Up to 3 commands for the menu of that entry. |
 | `panel` | `shown`, to keep the panel at the right of the document, or `hidden` (default). |
@@ -166,7 +165,7 @@ A tree also sets how the folder looks and what opens with it. All of it is optio
 
 | Field | Content |
 | :-- | :-- |
-| `folder` | Name (`title`), `icon` and color (`hue`) of the folder, as in `create`. Without `icon` or `hue`, it keeps the ones Tisty gives it. The color shows while the folder syncs. |
+| `folder` | Name (`title`), `icon` and color (`hue`) of the folder, as in `create`. Without `icon` or `hue`, it keeps the ones Tisty gives it. |
 | `page` | HTML file the person sees when they open the folder. |
 | `opens` | Ids of what the page can be asked to open, such as a form. A command opens it with [`ui.open`](api.md) and `page`. |
 | `hides` | Options left out of the menus of the folder: `new-doc`, `new-folder`, `import`, `rename`, `move` and `pack`. |

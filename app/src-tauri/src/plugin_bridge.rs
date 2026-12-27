@@ -30,6 +30,7 @@ use tisty_plugin::calls::{Mark, Text};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::{Installed, Standing};
 
+use crate::plugin_capture::Captures;
 use crate::plugin_journal::hand_named;
 use crate::{Session, held};
 
@@ -880,6 +881,8 @@ fn planned(
         | Method::DocsCreate
         | Method::DocsUnflag
         | Method::DocsMoveEntry
+        | Method::DocsUpdateEntry
+        | Method::DocsDeleteEntry
         | Method::UiSetItems
         | Method::TreeShow => Err(Refused::Unknown.into()),
     }
@@ -1152,28 +1155,38 @@ pub fn call_until(
 #[tauri::command]
 pub async fn plugin_call(
     window: tauri::WebviewWindow,
-    approved: tauri::State<'_, Approved>,
     calls: tauri::State<'_, Calls>,
     id: String,
     call: String,
     method: String,
     args: Value,
+    hand: Option<String>,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
-    let record = approved.record(&id).ok_or(Refused::Stopped)?;
+    let record = window
+        .state::<Approved>()
+        .record(&id)
+        .ok_or(Refused::Stopped)?;
     let method = Method::named(&method).ok_or(Refused::Unknown)?;
     if let Some(lacks) = lacks::nowhere(method).or_else(|| lacks::person(&record, method)) {
         return Err(Refused::Lacks(lacks).into());
     }
     let until = calls::patience(method);
     let app = window.app_handle();
-    let (record, args) = (Arc::new(record), Arc::new(args));
+    let (record, asked) = (Arc::new(record), Arc::new((args, hand)));
     calls::until_free(&calls, (&id, &call), until, |ticket| {
         let (app, label) = (app.clone(), window.label().to_owned());
-        let (record, args) = (Arc::clone(&record), Arc::clone(&args));
+        let (record, asked) = (Arc::clone(&record), Arc::clone(&asked));
         // Off the async runtime: a plugin keeping its calls busy never holds a thread the window needs.
         let work = tauri::async_runtime::spawn_blocking(move || {
-            answered(&app, &label, &record, method, &args, &ticket)
+            let (args, hand) = &*asked;
+            answered(
+                &app,
+                &label,
+                &record,
+                (method, args, hand.as_deref()),
+                &ticket,
+            )
         });
         async { work.await.map_err(|_| Refused::Failed)? }
     })
@@ -1184,8 +1197,7 @@ fn answered(
     app: &tauri::AppHandle,
     label: &str,
     record: &Installed,
-    method: Method,
-    args: &Value,
+    (method, args, hand): (Method, &Value, Option<&str>),
     ticket: &Ticket,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -1209,8 +1221,14 @@ fn answered(
         return crate::plugin_trees::call(app, record, args, &stopped).map_err(ended);
     }
     if crate::plugin_docs::answers(method) {
-        let written =
-            crate::plugin_docs::call(&session, record, method, args, &stopped).map_err(ended)?;
+        let hand = crate::plugin_docs::handed(app, record, hand);
+        if method == Method::DocsDeleteEntry {
+            let shown = crate::plugin_docs::leaving(&session, record, args, &hand, &stopped);
+            return Ok(json(&shown.map_err(ended)?)?);
+        }
+        let written = crate::plugin_docs::call(&session, record, method, args, &hand, &stopped)
+            .map_err(ended)?;
+        app.state::<Captures>().written(&record.id, args);
         return Ok(crate::plugin_docs::said(app, record, written));
     }
     if crate::plugin_tasks::answers(method) {
@@ -1346,7 +1364,7 @@ pub async fn plugin_agents_write(
     .await
 }
 
-fn undone(why: Refused) -> &'static str {
+pub(crate) fn undone(why: Refused) -> &'static str {
     match why {
         Refused::Failed => "notWritten",
         Refused::Changed | Refused::Missing | Refused::Behind => "changed",
@@ -1368,28 +1386,6 @@ pub async fn plugin_agents_hook(
             .map(|done| (true, done))
     })
     .await
-}
-
-/// The person filled in the form that ticket opened: what they saved is made, and its id told if the plugin reads it.
-#[tauri::command]
-pub async fn plugin_agents_form(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-    saved: crate::plugin_agents::form::Saved,
-) -> crate::Answer<crate::plugin_agents::form::Made> {
-    use tauri::Manager;
-    let gone = || crate::Refusal::of("gone");
-    let record = approved.record(&id).ok_or_else(gone)?;
-    let window = app.clone();
-    let made = crate::elsewhere(move || {
-        let session = app.state::<Mutex<Session>>();
-        crate::plugin_agents::form::made(&session, &record, &ticket, &saved)
-    })
-    .await??;
-    let _ = crate::to_window::ToWindow::Stirred(None).everywhere(&window);
-    Ok(made)
 }
 
 #[tauri::command]
